@@ -18,7 +18,7 @@ The server listens on `127.0.0.1:3000`. For optional OpenAI summaries, copy `.en
 ```sh
 curl -sS http://127.0.0.1:3000/api/v1/analyses \
   -H 'Content-Type: application/json' \
-  -d '{"repository":"expressjs/express","runId":"48417110969"}'
+  -d '{"repository":"zax1397/ci-failure-triage-api","runId":"48660178764"}'
 ```
 
 Use an Actions run ID as a string. If the example run has been removed, replace it with the last segment of any public failed run's URL. The response includes the run URL, failed jobs and their failed steps, and an analysis with a summary, suggested next action, and source.
@@ -35,11 +35,32 @@ and returns the same response shape as the explicit run-ID endpoint.
 ```sh
 curl -sS http://127.0.0.1:3000/api/v1/analyses/latest \
   -H 'Content-Type: application/json' \
-  -d '{"repository":"expressjs/express"}'
+  -d '{"repository":"zax1397/ci-failure-triage-api"}'
 ```
 
 A repository with no failed runs returns HTTP 404 and
 `{"error":"No failed workflow runs found."}`.
+
+The example uses a deliberate failure on the demo branch. Both endpoints
+returned the following excerpt from the live response:
+
+```json
+{
+  "runId": "48660178764",
+  "failedJobs": [
+    {
+      "name": "Controlled CI failure",
+      "url": "https://github.com/zax1397/ci-failure-triage-api/actions/runs/48660178764/job/149558666810",
+      "steps": ["Intentionally fail the demo check"]
+    }
+  ],
+  "analysis": {
+    "source": "workflow_metadata",
+    "summary": "A failure was reported in Controlled CI failure.",
+    "nextAction": "Open the job and inspect the logs for \"Intentionally fail the demo check\"."
+  }
+}
+```
 
 ## Test
 

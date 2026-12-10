@@ -13,7 +13,7 @@ npm start
 
 The server listens on `127.0.0.1:3000`. For optional AI summaries, copy `.env.example` to `.env` and set
 `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey).
-The default model is `gemini-2.5-flash-lite`. Restart the server after changes.
+The default model is `gemini-3.1-flash-lite`. Restart the server after changes.
 The OpenAI integration is also available through `OPENAI_API_KEY`.
 Gemini takes precedence when both keys are set. Keep credentials in your local
 `.env`.

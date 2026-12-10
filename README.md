@@ -1,0 +1,36 @@
+# CI Failure Triage API
+
+A standalone Node.js and Express API that looks up a failed GitHub Actions run, identifies failed jobs and steps, and suggests where to start debugging. It supports public repositories.
+
+## Run locally
+
+Use Node.js 22 or newer.
+
+```sh
+npm ci
+npm start
+```
+
+The server listens on `127.0.0.1:3000`. For optional OpenAI summaries, copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and restart. Keep the key server-side.
+
+## Analyze a failed run
+
+```sh
+curl -sS http://127.0.0.1:3000/api/v1/analyses \
+  -H 'Content-Type: application/json' \
+  -d '{"repository":"expressjs/express","runId":"48417110969"}'
+```
+
+Use an Actions run ID as a string. If the example run has been removed, replace it with the last segment of any public failed run's URL. The response includes the run URL, failed jobs and their failed steps, and an analysis with a summary, suggested next action, and source.
+
+The default source is `workflow_metadata`. With a working OpenAI key the source is `openai`. The AI sees a bounded set of public job and step names. Detailed logs are excluded, so inspect the linked run to confirm the failure cause. If the provider is unavailable, the API returns the metadata summary.
+
+Invalid requests return 400, missing runs return 404, and runs without a completed failure return 422. GitHub limits unauthenticated requests. The API reads up to 300 jobs per run and reports `jobsTruncated` when more are available.
+
+## Test
+
+```sh
+npm test
+```
+
+The HTTP tests use mocked GitHub and OpenAI responses. No credentials are required.

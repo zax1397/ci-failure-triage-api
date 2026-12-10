@@ -27,6 +27,20 @@ The default source is `workflow_metadata`. With a working OpenAI key the source 
 
 Invalid requests return 400, missing runs return 404, and runs without a completed failure return 422. GitHub limits unauthenticated requests. The API reads up to 300 jobs per run and reports `jobsTruncated` when more are available.
 
+## Analyze the latest failed run
+
+Send just a public repository name. The API looks for its newest failed run
+and returns the same response shape as the explicit run-ID endpoint.
+
+```sh
+curl -sS http://127.0.0.1:3000/api/v1/analyses/latest \
+  -H 'Content-Type: application/json' \
+  -d '{"repository":"expressjs/express"}'
+```
+
+A repository with no failed runs returns HTTP 404 and
+`{"error":"No failed workflow runs found."}`.
+
 ## Test
 
 ```sh

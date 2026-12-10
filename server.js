@@ -82,25 +82,46 @@ async function summarize(failed, fetcher, env) {
   return fallback;
 }
 
+function workflowRunsPath(repository) {
+  if (typeof repository !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repository)
+      || ['.', '..'].includes(repository.split('/')[1])) {
+    throw new ApiError(400, 'Provide repository as owner/name.');
+  }
+  return '/repos/' + repository + '/actions/runs';
+}
+
+async function analyzeRun(repoPath, repository, runId, run, fetcher, env) {
+  const { failed, jobsTruncated } = await failedJobs(repoPath + '/' + runId, fetcher);
+  return {
+    repository, runId, runUrl: run.html_url, jobsTruncated,
+    failedJobs: failed,
+    analysis: await summarize(failed, fetcher, env),
+  };
+}
+
 export function createApp({ fetcher = fetch, env = process.env } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '4kb' }));
   app.post('/api/v1/analyses', async (req, res) => {
     const { repository, runId } = req.body ?? {};
-    if (typeof repository !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repository)
-        || ['.', '..'].includes(repository.split('/')[1])
-        || typeof runId !== 'string' || !/^[1-9]\d{0,19}$/.test(runId)) {
-      throw new ApiError(400, 'Provide repository as owner/name and runId as a numeric string.');
+    const repoPath = workflowRunsPath(repository);
+    if (typeof runId !== 'string' || !/^[1-9]\d{0,19}$/.test(runId)) {
+      throw new ApiError(400, 'Provide runId as a numeric string.');
     }
-
-    const path = '/repos/' + repository + '/actions/runs/' + runId;
-    const run = await getGitHub(path, fetcher);
+    const run = await getGitHub(repoPath + '/' + runId, fetcher);
     if (run.status !== 'completed' || run.conclusion !== 'failure') {
       throw new ApiError(422, 'The workflow run must be completed with a failure conclusion.');
     }
-    const { failed, jobsTruncated } = await failedJobs(path, fetcher);
-    res.json({ repository, runId, runUrl: run.html_url, jobsTruncated, failedJobs: failed, analysis: await summarize(failed, fetcher, env) });
+    res.json(await analyzeRun(repoPath, repository, runId, run, fetcher, env));
+  });
+  app.post('/api/v1/analyses/latest', async (req, res) => {
+    const { repository } = req.body ?? {};
+    const repoPath = workflowRunsPath(repository);
+    const { workflow_runs: runs } = await getGitHub(repoPath + '?status=failure&per_page=1', fetcher);
+    if (!runs.length) throw new ApiError(404, 'No failed workflow runs found.');
+    const run = runs[0];
+    res.json(await analyzeRun(repoPath, repository, String(run.id), run, fetcher, env));
   });
   app.use((_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
   app.use((error, _req, res, _next) => {

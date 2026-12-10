@@ -10,11 +10,11 @@ const jobs = { total_count: 1, jobs: [{ name: 'Build', conclusion: 'failure', st
   { name: 'Compile', conclusion: 'failure' },
 ] }] };
 
-async function request(t, fetcher, body = input, env = {}) {
+async function request(t, fetcher, body = input, env = {}, suffix = '') {
   const server = createApp({ fetcher, env }).listen(0, '127.0.0.1');
   t.after(() => new Promise(resolve => server.close(resolve)));
   await once(server, 'listening');
-  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1/analyses', {
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1/analyses' + suffix, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -64,4 +64,24 @@ test('keeps the metadata summary when the AI provider errors', async t => {
     : Response.json(url.includes('/jobs?') ? jobs : run), input, { OPENAI_API_KEY: 'test-key' });
   assert.equal(result.status, 200);
   assert.equal(result.body.analysis.source, 'workflow_metadata');
+});
+
+test('analyzes the latest failed run without requiring an ID', async t => {
+  const result = await request(t, async url => {
+    if (url.endsWith('/runs?status=failure&per_page=1')) {
+      return Response.json({ workflow_runs: [{ ...run, id: 123 }] });
+    }
+    assert.match(url, /runs\/123\/jobs\?/);
+    return Response.json(jobs);
+  }, { repository: input.repository }, {}, '/latest');
+  assert.equal(result.status, 200);
+  assert.equal(result.body.runId, '123');
+  assert.deepEqual(result.body.failedJobs[0].steps, ['Compile']);
+});
+
+test('returns 404 when no failed workflow runs exist', async t => {
+  const result = await request(t, async () => Response.json({ workflow_runs: [] }),
+    { repository: input.repository }, {}, '/latest');
+  assert.equal(result.status, 404);
+  assert.equal(result.body.error, 'No failed workflow runs found.');
 });

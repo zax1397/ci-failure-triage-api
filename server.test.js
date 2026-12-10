@@ -85,3 +85,30 @@ test('returns 404 when no failed workflow runs exist', async t => {
   assert.equal(result.status, 404);
   assert.equal(result.body.error, 'No failed workflow runs found.');
 });
+
+test('uses Gemini when both keys are configured', async t => {
+  const result = await request(t, async (url, options) => {
+    if (url.startsWith('https://generativelanguage.googleapis.com/')) {
+      assert.match(url, /gemini-2\.5-flash-lite:generateContent$/);
+      assert.equal(options.headers['x-goog-api-key'], 'gemini-test-key');
+      assert.equal(options.headers.Authorization, undefined);
+      const prompt = JSON.parse(options.body);
+      assert.match(prompt.contents[0].parts[0].text, /Compile/);
+      return Response.json({ candidates: [{ content: { parts: [
+        { text: '{"summary":"Compile failed.","nextAction":"Inspect the compile log."}' },
+      ] } }] });
+    }
+    assert.ok(url.startsWith('https://api.github.com/'));
+    return Response.json(url.includes('/jobs?') ? jobs : run);
+  }, input, { GEMINI_API_KEY: 'gemini-test-key', OPENAI_API_KEY: 'unused-test-key' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.analysis.source, 'gemini');
+});
+
+test('falls back to metadata when Gemini rate limits the request', async t => {
+  const result = await request(t, async url => url.startsWith('https://generativelanguage.googleapis.com/')
+    ? new Response(null, { status: 429 })
+    : Response.json(url.includes('/jobs?') ? jobs : run), input, { GEMINI_API_KEY: 'gemini-test-key' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.analysis.source, 'workflow_metadata');
+});

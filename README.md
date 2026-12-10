@@ -11,7 +11,12 @@ npm ci
 npm start
 ```
 
-The server listens on `127.0.0.1:3000`. For optional OpenAI summaries, copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and restart. Keep the key server-side.
+The server listens on `127.0.0.1:3000`. For optional AI summaries, copy `.env.example` to `.env` and set
+`GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey).
+The default model is `gemini-2.5-flash-lite`. Restart the server after changes.
+The OpenAI integration is also available through `OPENAI_API_KEY`.
+Gemini takes precedence when both keys are set. Keep credentials in your local
+`.env`.
 
 ## Analyze a failed run
 
@@ -23,7 +28,7 @@ curl -sS http://127.0.0.1:3000/api/v1/analyses \
 
 Use an Actions run ID as a string. If the example run has been removed, replace it with the last segment of any public failed run's URL. The response includes the run URL, failed jobs and their failed steps, and an analysis with a summary, suggested next action, and source.
 
-The default source is `workflow_metadata`. With a working OpenAI key the source is `openai`. The AI sees a bounded set of public job and step names. Detailed logs are excluded, so inspect the linked run to confirm the failure cause. If the provider is unavailable, the API returns the metadata summary.
+The default source is `workflow_metadata`. Successful AI calls report `gemini` or `openai` as the source. The AI sees a bounded set of public job and step names. Detailed logs are excluded, so inspect the linked run to confirm the failure cause. If the provider is unavailable, the API returns the metadata summary.
 
 Invalid requests return 400, missing runs return 404, and runs without a completed failure return 422. GitHub limits unauthenticated requests. The API reads up to 300 jobs per run and reports `jobsTruncated` when more are available.
 
@@ -68,4 +73,4 @@ returned the following excerpt from the live response:
 npm test
 ```
 
-The HTTP tests use mocked GitHub and OpenAI responses. No credentials are required.
+The HTTP tests use mocked GitHub, Gemini, and OpenAI responses. No credentials are required.

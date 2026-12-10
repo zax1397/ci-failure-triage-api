@@ -89,7 +89,7 @@ test('returns 404 when no failed workflow runs exist', async t => {
 test('uses Gemini when both keys are configured', async t => {
   const result = await request(t, async (url, options) => {
     if (url.startsWith('https://generativelanguage.googleapis.com/')) {
-      assert.match(url, /gemini-2\.5-flash-lite:generateContent$/);
+      assert.match(url, /gemini-3\.1-flash-lite:generateContent$/);
       assert.equal(options.headers['x-goog-api-key'], 'gemini-test-key');
       assert.equal(options.headers.Authorization, undefined);
       const prompt = JSON.parse(options.body);

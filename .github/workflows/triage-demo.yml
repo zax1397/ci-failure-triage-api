@@ -1,0 +1,12 @@
+name: Triage demo
+on:
+  push:
+    branches: [demo/controlled-failure]
+permissions: {}
+jobs:
+  demo:
+    name: Controlled CI failure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Intentionally fail the demo check
+        run: exit 1
